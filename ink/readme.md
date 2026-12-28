@@ -1,4 +1,4 @@
-> **ink-nightly** is an unofficial nightly build of [ink](https://github.com/vadimdemedes/ink) at [`011b1d1`](https://github.com/vadimdemedes/ink/commit/011b1d1eea07ef16cfd0c2c8e1e8ef45ef03f098) on `master`. Install it in ink's place with `npm install ink@npm:ink-nightly`.
+> **ink-nightly** is an unofficial nightly build of [ink](https://github.com/vadimdemedes/ink) at [`57bdd71`](https://github.com/vadimdemedes/ink/commit/57bdd718ab7ca63a184a839adc1824c122346685) on `master`. Install it in ink's place with `npm install ink@npm:ink-nightly`.
 
 [![](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner2-direct.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md)
 
@@ -2006,6 +2006,25 @@ Type: `Function`
 
 Returns a promise that settles after pending render output is flushed to stdout.
 
+Wait for it before you start work that blocks, such as `spawnSync()`. React can run an effect before Ink has written the frame of the same update, and then that frame only shows up once the work is done.
+
+It covers `rerender()` and the state updates that React has already committed. It does not wait for a component that is suspended. Right after `setState()`, React has not done that yet. To wait for the frame of a state update, call it from an effect that depends on that state:
+
+```js
+useEffect(() => {
+	if (status !== 'ready') {
+		return;
+	}
+
+	void (async () => {
+		await waitUntilRenderFlush(); // Output for "ready" is flushed
+		runNextCommand();
+	})();
+}, [status, waitUntilRenderFlush]);
+```
+
+To wait for the first frame:
+
 ```js
 import {useEffect} from 'react';
 import {useApp} from 'ink';
@@ -2984,7 +3003,7 @@ await waitUntilExit(); // resolves after `unmount()` is called
 
 Returns a promise that settles after pending render output is flushed to stdout.
 
-Useful when you need to run code only after a frame is written:
+Useful when you need to run code only after a frame is written. To wait for the frame of a state update, see [`useApp()`](#waituntilrenderflush).
 
 ```jsx
 const {rerender, waitUntilRenderFlush} = render(<MyApp step="loading" />);
