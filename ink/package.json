@@ -1,6 +1,6 @@
 {
 	"name": "ink-nightly",
-	"version": "8.0.1-nightly.11",
+	"version": "8.0.1-nightly.12",
 	"description": "React for CLI (nightly builds of vadimdemedes/ink@master)",
 	"license": "MIT",
 	"repository": {
@@ -48,7 +48,7 @@
 		"text"
 	],
 	"dependencies": {
-		"@alcalzone/ansi-tokenize": "^0.3.1",
+		"@alcalzone/ansi-tokenize": "^0.4.1",
 		"ansi-escapes": "^7.3.0",
 		"ansi-styles": "^7.0.0",
 		"auto-bind": "^5.0.1",
