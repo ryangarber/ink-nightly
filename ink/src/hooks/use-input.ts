@@ -78,6 +78,11 @@ export type Key = {
 	backspace: boolean;
 
 	/**
+	Insert key was pressed. Always set by `useInput`, but optional for compatibility with existing `Key` objects.
+	*/
+	insert?: boolean;
+
+	/**
 	Delete key was pressed.
 	*/
 	delete: boolean;
@@ -191,6 +196,7 @@ const useInput = (inputHandler: Handler, options: Options = {}) => {
 			shift: keypress.shift,
 			tab: keypress.name === 'tab',
 			backspace: keypress.name === 'backspace',
+			insert: keypress.name === 'insert',
 			delete: keypress.name === 'delete',
 			meta: keypress.meta,
 			// Kitty keyboard protocol modifiers
@@ -207,6 +213,8 @@ const useInput = (inputHandler: Handler, options: Options = {}) => {
 			// reportAllKeysAsEscapeCodes flag is enabled), suppress non-printable
 			// Functional and modifier keys do not produce text input.
 			input = keypress.isPrintable ? (keypress.text ?? keypress.name) : '';
+		} else if (keypress.text !== undefined) {
+			input = keypress.text;
 		} else if (keypress.ctrl) {
 			// Keypress.name is guaranteed non-undefined by parseKeypress,
 			// but guard defensively since a TypeError here would crash the
@@ -229,8 +237,10 @@ const useInput = (inputHandler: Handler, options: Options = {}) => {
 			input = input.slice(1);
 		}
 
+		// Only plain text lacks an explicit Shift modifier.
 		if (
 			!keypress.isKittyProtocol &&
+			keypress.text === undefined &&
 			input.length === 1 &&
 			/[A-Z]/.test(input)
 		) {

@@ -1,4 +1,4 @@
-> **ink-nightly** is an unofficial nightly build of [ink](https://github.com/vadimdemedes/ink) at [`bf22b00`](https://github.com/vadimdemedes/ink/commit/bf22b00c778758bd3dc3d9487f1030cda2c18a35) on `master`. Install it in ink's place with `npm install ink@npm:ink-nightly`.
+> **ink-nightly** is an unofficial nightly build of [ink](https://github.com/vadimdemedes/ink) at [`e6748f2`](https://github.com/vadimdemedes/ink/commit/e6748f21b5ddce939622fbc38519ffc835b6b307) on `master`. Install it in ink's place with `npm install ink@npm:ink-nightly`.
 
 [![](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner2-direct.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md)
 
@@ -159,7 +159,7 @@ _(PRs welcome. Append new entries at the end. Repos must have 100+ stars and sho
   - [`useWindowSize`](#usewindowsize)
   - [`useFocus`](#usefocusoptions)
   - [`useFocusManager`](#usefocusmanager)
-  - [`useCursor`](#usecursor)
+  - [`useCursor`](#usecursoroptions)
   - [`useAnimation`](#useanimationoptions)
 - [API](#api)
 - [Testing](#testing)
@@ -395,17 +395,17 @@ If `truncate-*` is passed, Ink will truncate text instead, resulting in one line
 <Box width={7}>
 	<Text wrap="truncate">Hello World</Text>
 </Box>
-//=> 'Hello…'
+//=> 'Hello …'
 
 <Box width={7}>
 	<Text wrap="truncate-middle">Hello World</Text>
 </Box>
-//=> 'He…ld'
+//=> 'Hel…rld'
 
 <Box width={7}>
 	<Text wrap="truncate-start">Hello World</Text>
 </Box>
-//=> '…World'
+//=> '… World'
 ```
 
 ### `<Box>`
@@ -1832,6 +1832,13 @@ Default: `false`
 
 Backspace key was pressed.
 
+###### key.insert
+
+Type: `boolean`\
+Default: `false`
+
+Insert key was pressed.
+
 ###### key.delete
 
 Type: `boolean`\
@@ -2545,10 +2552,10 @@ const Example = () => {
 };
 ```
 
-### useCursor()
+### useCursor(options?)
 
-A React hook that returns methods to control the terminal cursor position after each render.
-This is essential for IME (Input Method Editor) support, where the composing character is displayed at the cursor location.
+A React hook that controls the terminal cursor after each render.
+This is essential for IME (Input Method Editor) support, where the composing character is displayed at the cursor location, and useful for modal input, like a vim-style editor that switches between a block and a bar cursor.
 
 ```jsx
 import {useState} from 'react';
@@ -2557,10 +2564,12 @@ import stringWidth from 'string-width';
 
 const TextInput = () => {
 	const [text, setText] = useState('');
-	const {setCursorPosition} = useCursor();
 
 	const prompt = '> ';
-	setCursorPosition({x: stringWidth(prompt + text), y: 1});
+	useCursor({
+		position: {x: stringWidth(prompt + text), y: 1},
+		shape: 'bar',
+	});
 
 	return (
 		<Box flexDirection="column">
@@ -2574,17 +2583,23 @@ const TextInput = () => {
 };
 ```
 
-#### setCursorPosition(position)
+Pass the cursor state on every render. When the component unmounts, the cursor is hidden and, if it set the cursor shape, the terminal's own shape is restored.
 
-Set the cursor position relative to the Ink output. Pass `undefined` to hide the cursor.
+Keep one `useCursor()` call mounted and update its options when focus changes, instead of moving the hook between components. Moving it between sibling components can hide the cursor.
+
+See a full example at [examples/cursor-ime](examples/cursor-ime/cursor-ime.tsx).
+
+#### options
+
+Type: `object`
 
 ##### position
 
 Type: `object | undefined`
 
-Use [`string-width`](https://github.com/sindresorhus/string-width) to calculate `x` for strings containing wide characters (CJK, emoji).
+Cursor position relative to the Ink output. The cursor is shown at this position after every render. Omit it to hide the cursor, unless a position was set with [`setCursorPosition()`](#setcursorpositionposition).
 
-See a full example at [examples/cursor-ime](examples/cursor-ime/cursor-ime.tsx).
+Use [`string-width`](https://github.com/sindresorhus/string-width) to calculate `x` for strings containing wide characters (CJK, emoji).
 
 ###### x
 
@@ -2597,6 +2612,19 @@ Column position (0-based).
 Type: `number`
 
 Row position from the top of the Ink output (0 = first line).
+
+##### shape
+
+Type: `string | undefined`\
+Values: `'block'`, `'bar'`, `'underline'`, `'blinking-block'`, `'blinking-bar'`, `'blinking-underline'`, `'default'`
+
+Cursor shape. Pass `'default'` to switch to the terminal's own shape. Omit it to leave the shape as it is. If several components pass `shape`, the last one to set it wins. When that component unmounts or stops passing `shape`, or the app exits, the terminal's own shape is restored.
+
+Terminals that don't support changing the cursor shape ignore it. Restoring the terminal's own shape, with `'default'` or on cleanup, is best effort: Ink sends `CSI 0 SP q`, which many terminals treat as their configured shape, but XTerm treats as a blinking block.
+
+#### setCursorPosition(position)
+
+`useCursor()` also returns `setCursorPosition()`, which sets the cursor position during render instead of passing it as an option. Pass `undefined` to hide the cursor.
 
 ### useIsScreenReaderEnabled()
 

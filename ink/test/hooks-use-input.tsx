@@ -4,7 +4,7 @@ import {Readable} from 'node:stream';
 import test, {type TestContext} from 'node:test';
 import FakeTimers from '@sinonjs/fake-timers';
 import React from 'react';
-import {render, useInput} from '../src/index.js';
+import {render, useInput, type Key} from '../src/index.js';
 import createStdout from './helpers/create-stdout.js';
 import {createStdin, emitReadable} from './helpers/create-stdin.js';
 import term from './helpers/term.js';
@@ -198,6 +198,46 @@ test('useInput - handle backspace', async (t: TestContext) => {
 	t.assert.ok(ps.output.includes('exited'));
 });
 
+test('useInput - identifies Insert and preserves its modifiers', async (t: TestContext) => {
+	const stdin = createStdin();
+	const events: Array<{
+		input: string;
+		insert: boolean | undefined;
+		shift: boolean;
+		ctrl: boolean;
+	}> = [];
+
+	function Example() {
+		useInput((input, {insert, shift, ctrl}) => {
+			events.push({input, insert, shift, ctrl});
+		});
+		return null;
+	}
+
+	const {unmount} = await act(async () =>
+		render(<Example />, {stdin, stdout: createStdout(), patchConsole: false}),
+	);
+	t.after(unmount);
+
+	await act(async () => {
+		emitReadable(stdin, '\u{1B}[2~');
+		emitReadable(stdin, '\u{1B}[2;2~');
+		emitReadable(stdin, '\u{1B}[2;5~');
+		emitReadable(stdin, '\u{1B}[57425u'); // Kitty keypad Insert
+		emitReadable(stdin, '\u{1B}[3~'); // Delete
+		emitReadable(stdin, 'a');
+	});
+
+	t.assert.deepStrictEqual(events, [
+		{input: '', insert: true, shift: false, ctrl: false},
+		{input: '', insert: true, shift: true, ctrl: false},
+		{input: '', insert: true, shift: false, ctrl: true},
+		{input: '', insert: true, shift: false, ctrl: false},
+		{input: '', insert: false, shift: false, ctrl: false},
+		{input: 'a', insert: false, shift: false, ctrl: false},
+	]);
+});
+
 test('useInput - handle delete', async (t: TestContext) => {
 	const ps = term('use-input', ['delete']);
 	ps.write('\u{1B}[3~');
@@ -217,6 +257,44 @@ test('useInput - handle option + return (macOS)', async (t: TestContext) => {
 	ps.write('\u{1B}\r');
 	await ps.waitForExit();
 	t.assert.ok(ps.output.includes('exited'));
+});
+
+test('useInput - decodes xterm modifyOtherKeys across reads', async (t: TestContext) => {
+	const stdin = createStdin();
+	const events: Array<{input: string; key: Key}> = [];
+	function Example() {
+		useInput((input, key) => {
+			events.push({input, key});
+		});
+		return null;
+	}
+
+	let instance!: ReturnType<typeof render>;
+	await act(async () => {
+		instance = render(<Example />, {
+			stdin,
+			stdout: createStdout(),
+			patchConsole: false,
+		});
+	});
+	t.after(() => {
+		instance.unmount();
+	});
+
+	await act(async () => {
+		emitReadable(stdin, '\u{1B}[27;2;1');
+		emitReadable(stdin, '3~\u{1B}[27;3;9~\u{1B}[27;5;44~');
+		emitReadable(stdin, '\u{1B}[27;3;65~q');
+	});
+
+	t.assert.strictEqual(events.length, 5);
+	t.assert.partialDeepStrictEqual(events, [
+		{input: '\r', key: {return: true, shift: true, eventType: undefined}},
+		{input: '', key: {tab: true, meta: true}},
+		{input: ',', key: {ctrl: true}},
+		{input: 'A', key: {meta: true, shift: false}},
+		{input: 'q', key: {ctrl: false, shift: false, meta: false}},
+	]);
 });
 
 test('useInput - handle Ctrl+F1 without crashing', async (t: TestContext) => {
